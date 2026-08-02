@@ -32,6 +32,57 @@ const $  = id  => document.getElementById(id);
 const $$ = sel => document.querySelectorAll(sel);
 const isDesktop = () => window.innerWidth >= 1024;
 
+/* Stop browser scroll restore — mobile reload e section "upore" jump thame */
+if ('scrollRestoration' in history) {
+  history.scrollRestoration = 'manual';
+}
+
+function resetMainScroll() {
+  window.scrollTo(0, 0);
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+  const main = document.querySelector('.pos-main');
+  if (main) main.scrollTop = 0;
+}
+
+resetMainScroll();
+window.addEventListener('pageshow', function () {
+  resetMainScroll();
+});
+document.addEventListener('DOMContentLoaded', resetMainScroll);
+
+/* Scrollbar only while actively scrolling */
+(function bindScrollHint() {
+  let hideTimer = null;
+  function pulse(el) {
+    if (!el) return;
+    el.classList.add('is-scrolling');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () {
+      el.classList.remove('is-scrolling');
+      document.documentElement.classList.remove('is-scrolling');
+      document.body.classList.remove('is-scrolling');
+    }, 900);
+  }
+  function wire() {
+    const main = document.querySelector('.pos-main');
+    if (main && !main.dataset.scrollHintBound) {
+      main.dataset.scrollHintBound = '1';
+      main.addEventListener('scroll', function () { pulse(main); }, { passive: true });
+    }
+    if (!window.__sbhScrollHint) {
+      window.__sbhScrollHint = true;
+      window.addEventListener('scroll', function () {
+        document.documentElement.classList.add('is-scrolling');
+        document.body.classList.add('is-scrolling');
+        pulse(main || document.documentElement);
+      }, { passive: true });
+    }
+  }
+  wire();
+  document.addEventListener('DOMContentLoaded', wire);
+})();
+
 function formatBDT(n) {
   return '৳ ' + Number(n || 0).toFixed(0);
 }
@@ -303,11 +354,11 @@ function buildThermalTokenHtml() {
 
   const lines = data.items.map(i => `
     <div class="tk-item">
-      <div class="tk-item-top">
+      <div class="tk-item-left">
         <span class="tk-name">${escHtml(i.name)}</span>
-        <span class="tk-line">৳${i.line.toFixed(0)}</span>
+        <span class="tk-x"> x${i.qty}</span>
       </div>
-      <div class="tk-item-sub">${i.qty} x ৳${i.price.toFixed(0)}</div>
+      <div class="tk-amt">৳${i.line.toFixed(0)}</div>
     </div>
   `).join('');
 
@@ -315,12 +366,12 @@ function buildThermalTokenHtml() {
     <div class="thermal-token">
       <div class="tk-shop">সুমাইয়া বিরানী হাউজ</div>
       <div class="tk-shop-en">Sumaiya Biriyani House</div>
-      <div class="tk-dash"></div>
       <div class="tk-phone">Phone : 01888-230145</div>
+      <div class="tk-dash"></div>
       <div class="tk-row"><span>Token</span><span class="tk-strong">${escHtml(data.orderId)}</span></div>
       <div class="tk-row"><span>Date</span><span>${escHtml(data.time)}</span></div>
       <div class="tk-dash"></div>
-      ${lines}
+      <div class="tk-items">${lines}</div>
       <div class="tk-dash"></div>
       <div class="tk-row tk-total"><span>TOTAL</span><span>৳${data.total.toFixed(0)}</span></div>
       <div class="tk-row"><span>Paid</span><span>৳${data.paid.toFixed(0)}</span></div>
@@ -329,6 +380,7 @@ function buildThermalTokenHtml() {
       <div class="tk-dash"></div>
       <div class="tk-thanks">Thank you</div>
       <div class="tk-dev">Developed by SAIKAT (01516533608)</div>
+      <div class="tk-feed" aria-hidden="true">&nbsp;</div>
     </div>
   `;
 }
@@ -460,6 +512,11 @@ function placeOrder() {
   const items = Object.values(cart);
   if (!items.length) return;
 
+  if ($('confirm-order-btn')?.classList.contains('is-loading')
+    || $('confirm-order-btn-mobile')?.classList.contains('is-loading')) {
+    return;
+  }
+
   if (typeof axios === 'undefined') {
     showToast('Axios not loaded', 'error');
     return;
@@ -480,7 +537,13 @@ function placeOrder() {
   }
 
   const btns = [$('confirm-order-btn'), $('confirm-order-btn-mobile')].filter(Boolean);
-  btns.forEach(b => { b.disabled = true; });
+  const btnHtml = {};
+  btns.forEach(b => {
+    btnHtml[b.id] = b.innerHTML;
+    b.disabled = true;
+    b.classList.add('is-loading');
+    b.innerHTML = '<i class="ri-loader-4-line btn-spin"></i> Confirming...';
+  });
 
   axios.post('/order/store', {
     payment_status: paymentStatus,
@@ -528,9 +591,12 @@ function placeOrder() {
       || err.response?.data?.errors?.items?.[0]
       || 'Order failed';
     showToast(msg, 'error');
-  })
-  .finally(function () {
-    btns.forEach(b => { b.disabled = false; });
+    btns.forEach(b => {
+      if (!document.body.contains(b)) return;
+      b.disabled = false;
+      b.classList.remove('is-loading');
+      if (btnHtml[b.id]) b.innerHTML = btnHtml[b.id];
+    });
   });
 }
 
@@ -696,13 +762,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if ($('stat-orders')) {
-    setTimeout(() => {
-      $$('.hero-stat-value[data-target]').forEach(el => {
-        const target = Number(el.dataset.target || 0);
-        const prefix = el.dataset.prefix || '';
-        animateCounter(el, target, prefix);
-      });
-    }, 300);
+    // Dashboard live poll owns hero values — skip fake counter wipe
   }
 
   $$('.cat-pill').forEach(pill => {

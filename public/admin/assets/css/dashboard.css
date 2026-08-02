@@ -35,13 +35,24 @@
 
 /* ---- Reset & Base ---- */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+html {
+  -webkit-tap-highlight-color: transparent;
+}
 body {
   font-family: 'Inter', sans-serif;
   background: var(--bg-base);
   color: var(--text-primary);
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+/* Mobile: main pane scrolls — body scroll bandh → reload jump / URL-bar bump thame */
+@media (max-width: 1023px) {
+  html, body {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+  }
 }
 button { font-family: inherit; }
 a { color: inherit; }
@@ -56,10 +67,25 @@ a { color: inherit; }
 }
 .empty-state i { font-size: 40px; opacity: .5; }
 
-/* ---- Scrollbar ---- */
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: var(--bg-surface); }
-::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 99px; }
+/* ---- Scrollbar (hidden idle; thumb only while scrolling) ---- */
+html, body, .pos-main {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: transparent; border-radius: 99px; }
+
+html.is-scrolling,
+body.is-scrolling,
+.pos-main.is-scrolling {
+  scrollbar-color: var(--accent) transparent;
+}
+html.is-scrolling::-webkit-scrollbar-thumb,
+body.is-scrolling::-webkit-scrollbar-thumb,
+.pos-main.is-scrolling::-webkit-scrollbar-thumb {
+  background: var(--accent);
+}
 
 /* ============================================================
    TOP HEADER / NAVBAR
@@ -86,10 +112,12 @@ a { color: inherit; }
 .header-brand-logo {
   height: 48px;
   width: auto;
-  max-width: min(260px, 72vw);
+  max-width: min(220px, 58vw);
+  max-height: 48px;
   object-fit: contain;
   display: block;
   border-radius: 10px;
+  flex-shrink: 1;
 }
 .header-page-title {
   display: none;
@@ -320,13 +348,38 @@ a { color: inherit; }
   min-height: 100vh;
 }
 
+@media (max-width: 1023px) {
+  .pos-main {
+    position: fixed;
+    top: 60px;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-top: 0;
+    padding-bottom: 16px;
+    min-height: 0;
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  body[data-page="pos"] .pos-main {
+    padding-bottom: 72px; /* cart bar room */
+  }
+}
+
 /* ============================================================
    PAGE SECTIONS
    ============================================================ */
-.page-section { display: none; animation: fadeSlideUp .3s ease; }
+.page-section { display: none; }
 .page-section.active { display: block; }
+/* Only when JS switches sections — never on first paint / reload */
+.page-section.active.dash-section-enter {
+  animation: fadeSlideUp .28s ease;
+}
 @keyframes fadeSlideUp {
-  from { opacity:0; transform: translateY(16px); }
+  from { opacity:0; transform: translateY(10px); }
   to   { opacity:1; transform: translateY(0); }
 }
 
@@ -1033,6 +1086,20 @@ a { color: inherit; }
   box-shadow:0 4px 16px var(--accent-glow);
 }
 .btn-primary:hover { transform:translateY(-1px); box-shadow:0 6px 22px var(--accent-glow); }
+.btn.is-loading,
+.btn:disabled {
+  opacity: .75;
+  cursor: not-allowed;
+  pointer-events: none;
+  transform: none !important;
+}
+.btn-spin {
+  animation: btnSpin .7s linear infinite;
+  font-size: 18px;
+}
+@keyframes btnSpin {
+  to { transform: rotate(360deg); }
+}
 .btn-outline {
   background: transparent; color:var(--text-primary);
   border:1.5px solid var(--border);
@@ -1515,13 +1582,13 @@ a { color: inherit; }
 .filter-pill:hover:not(.active) { border-color: var(--border-accent); color: var(--accent); }
 
 /* ============================================================
-   THERMAL TOKEN (58mm Bluetooth receipt)
+   THERMAL TOKEN — 58mm roll, ~52mm printable width
    ============================================================ */
 #print-receipt {
   position: absolute;
   left: -9999px;
   top: 0;
-  width: 48mm;
+  width: 52mm;
   background: #fff;
   color: #000;
   pointer-events: none;
@@ -1542,118 +1609,211 @@ a { color: inherit; }
   background: #fff;
   color: #111;
   border-radius: 6px;
-  padding: 14px 12px 10px;
+  padding: 14px 12px 12px;
   box-shadow: 0 8px 24px rgba(0,0,0,.35);
 }
 
 .thermal-token {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 12px;
+  --tk-w: 52mm;
+  width: 100%;
+  max-width: var(--tk-w);
+  margin: 0 auto;
+  box-sizing: border-box;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
   line-height: 1.35;
   color: #111;
 }
 
 .tk-shop {
   text-align: center;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
-  letter-spacing: 0.2px;
+  line-height: 1.25;
 }
 
 .tk-shop-en {
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   margin-top: 2px;
-  opacity: 0.85;
 }
 
 .tk-phone {
   text-align: center;
-  font-size: 11px;
-  margin: 2px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 4px;
 }
 
 .tk-dash {
-  border-top: 1px dashed #333;
-  margin: 8px 0;
+  border-top: 1px dashed #222;
+  margin: 7px 0;
 }
 
 .tk-row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 8px;
   margin: 3px 0;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .tk-strong { font-weight: 900; }
-.tk-total { font-size: 14px; font-weight: 900; margin-top: 4px; }
 
-.tk-item { margin: 6px 0; }
-.tk-item-top {
+.tk-items { margin: 2px 0; }
+
+.tk-item {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 8px;
-  font-weight: 700;
+  margin: 7px 0;
+  page-break-inside: avoid;
+  break-inside: avoid;
 }
-.tk-name { flex: 1; word-break: break-word; }
-.tk-item-sub { font-size: 11px; opacity: 0.8; margin-top: 1px; }
+
+.tk-item-left {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.tk-name { font-weight: 900; }
+.tk-x {
+  font-weight: 900;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.tk-amt {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.tk-total {
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  margin-top: 4px;
+}
 
 .tk-thanks {
   text-align: center;
-  font-size: 11px;
-  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 2px;
 }
+
 .tk-dev {
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 10px;
-  font-weight: 700;
-  opacity: 0.75;
+  font-weight: 900;
+  color: #000;
+  letter-spacing: 0.2px;
+}
+
+.tk-feed {
+  height: 8mm;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  line-height: 8mm;
+  font-size: 1px;
+  color: transparent;
 }
 
 @media print {
   @page {
     size: 58mm auto;
-    margin: 2mm;
+    margin: 0;
   }
 
   html, body {
-    width: 58mm;
+    width: 58mm !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #fff !important;
+    overflow: visible !important;
   }
 
-  body * { visibility: hidden !important; }
-  #print-receipt,
-  #print-receipt * { visibility: visible !important; }
+  body > *:not(#print-receipt) {
+    display: none !important;
+  }
 
   #print-receipt {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 48mm !important;
-    margin: 0 !important;
-    padding: 0 !important;
+    display: block !important;
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 52mm !important;
+    max-width: 52mm !important;
+    margin: 0 auto !important;
+    padding: 2mm 1.5mm !important;
     background: #fff !important;
     color: #000 !important;
     pointer-events: auto;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
   .thermal-token {
-    width: 48mm;
-    padding: 0;
-    box-shadow: none;
-    border-radius: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 
-  .modal-overlay,
-  .bottom-sheet,
-  .toast-container,
-  .cart-bar,
-  .bottom-nav,
-  .pos-header,
-  .sidebar { display: none !important; }
+  .tk-item,
+  .tk-row,
+  .tk-shop,
+  .tk-shop-en,
+  .tk-phone,
+  .tk-thanks,
+  .tk-dev,
+  .tk-dash {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .tk-item-left,
+  .tk-amt {
+    font-size: 14px !important;
+    font-weight: 900 !important;
+  }
+
+  .tk-x {
+    font-size: 16px !important;
+    font-weight: 900 !important;
+  }
+
+  .tk-dev {
+    font-size: 12px !important;
+    font-weight: 900 !important;
+    color: #000 !important;
+    opacity: 1 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .tk-feed {
+    height: 8mm !important;
+    display: block !important;
+  }
 }
 
 /* ============================================================
@@ -1678,6 +1838,56 @@ a { color: inherit; }
 @keyframes slideDown {
   from { transform:translateY(-12px); opacity:0; }
   to   { transform:translateY(0); opacity:1; }
+}
+
+.dash-flash {
+  animation: dashFlash .45s ease;
+}
+@keyframes dashFlash {
+  from { opacity: .55; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
+}
+
+.dash-up {
+  color: #4ade80 !important;
+  animation: dashBumpUp .55s ease;
+}
+.dash-down {
+  color: #f87171 !important;
+  animation: dashBumpDown .55s ease;
+}
+@keyframes dashBumpUp {
+  0% { transform: translateY(4px) scale(.98); opacity: .7; }
+  60% { transform: translateY(-2px) scale(1.04); opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes dashBumpDown {
+  0% { transform: translateY(-4px) scale(.98); opacity: .7; }
+  60% { transform: translateY(2px) scale(1.03); opacity: 1; }
+  100% { transform: none; }
+}
+.dash-card-in {
+  animation: dashCardIn .32s ease;
+}
+@keyframes dashCardIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-section.active.dash-section-enter,
+  .dash-card-in,
+  .dash-up,
+  .dash-down,
+  .dash-flash {
+    animation: none !important;
+  }
+}
+
+.hero-stat-value,
+.stat-card-value,
+.dash-mini-stat-val {
+  transition: color .35s ease;
 }
 
 /* ============================================================
@@ -1846,9 +2056,17 @@ a { color: inherit; }
   .header-page-title { display: block; }
   .header-btn--desktop { display: flex; }
   .pos-main {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
     margin-left: 240px;
     padding-top: 60px;
     padding-bottom: 32px;
+    min-height: 100vh;
+    height: auto;
+    overflow: visible;
   }
 
   /* --- Sidebar Brand --- */

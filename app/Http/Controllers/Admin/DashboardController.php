@@ -17,11 +17,31 @@ class DashboardController extends Controller
         $hour = (int) now()->format('G');
         $greeting = $hour < 12 ? 'Good Morning' : ($hour < 17 ? 'Good Afternoon' : 'Good Evening');
         $greetingIcon = $hour < 17 ? '☀️' : '🌙';
+        $adminName = auth()->user()?->name ?: 'Admin';
 
-        $todayStart = now()->startOfDay();
-        $todayEnd = now()->endOfDay();
-        $yesterdayStart = now()->subDay()->startOfDay();
-        $yesterdayEnd = now()->subDay()->endOfDay();
+        $payload = $this->buildDashboardData();
+
+        return view('admin.dashboard.index', array_merge($payload, compact(
+            'greeting',
+            'greetingIcon',
+            'adminName'
+        )));
+    }
+
+    public function live()
+    {
+        return response()->json([
+            'success' => true,
+            'data'    => $this->buildDashboardData(),
+        ]);
+    }
+
+    private function buildDashboardData(): array
+    {
+        $todayStart = now()->copy()->startOfDay();
+        $todayEnd = now()->copy()->endOfDay();
+        $yesterdayStart = now()->copy()->subDay()->startOfDay();
+        $yesterdayEnd = now()->copy()->subDay()->endOfDay();
 
         $todayOrders = Order::query()
             ->where('order_status', '!=', OrderStatus::Cancelled)
@@ -116,7 +136,8 @@ class DashboardController extends Controller
                     'status' => $status,
                     'time'   => $order->created_at?->diffForHumans() ?? '',
                 ];
-            });
+            })
+            ->values();
 
         $popularRows = OrderItem::query()
             ->select(
@@ -144,19 +165,29 @@ class DashboardController extends Controller
                 'sold'  => (int) $row->sold_qty,
                 'image' => $menu?->image ? asset('admin/images/'.$menu->image) : null,
             ];
-        });
+        })->values();
 
-        $adminName = auth()->user()?->name ?: 'Admin';
+        $fingerprint = md5(json_encode([
+            'orders' => $ordersCount,
+            'revenue' => $revenue,
+            'paid' => $paidCount,
+            'unpaid' => $unpaidCount,
+            'partial' => $partialCount,
+            'items' => $itemsSold,
+            'life' => $lifeOrders.'-'.$lifeRevenue.'-'.$lifePaid.'-'.$lifeUnpaid,
+            'recent' => $recentOrders->pluck('id')->implode(','),
+            'popular' => $popularItems->map(fn ($i) => $i['title'].':'.$i['sold'])->implode(','),
+            'menu' => $menuCount,
+        ]));
 
-        return view('admin.dashboard.index', compact(
-            'greeting',
-            'greetingIcon',
-            'stats',
-            'lifetime',
-            'recentOrders',
-            'popularItems',
-            'adminName'
-        ));
+        return [
+            'stats'         => $stats,
+            'lifetime'      => $lifetime,
+            'recentOrders'  => $recentOrders,
+            'popularItems'  => $popularItems,
+            'fingerprint'   => $fingerprint,
+            'server_time'   => now()->format('l, F j · h:i A'),
+        ];
     }
 
     private function percentChange(float|int $today, float|int $yesterday): array

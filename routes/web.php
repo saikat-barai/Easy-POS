@@ -16,6 +16,7 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('admin.logout')
 
 Route::middleware('auth.check')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
+    Route::get('/dashboard/live', [DashboardController::class, 'live'])->name('admin.dashboard.live');
 
     Route::get('/profile', [ProfileController::class, 'index'])->name('admin.profile');
     Route::post('/profile/update', [ProfileController::class, 'update'])->name('admin.profile.update');
